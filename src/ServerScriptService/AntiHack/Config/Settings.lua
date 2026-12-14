@@ -1,6 +1,10 @@
 -- Server-only configuration. Defaults favor observation, not punishment.
 return {
  Enabled = true,
+ PunishmentMode = "Monitor", -- Monitor, StrikeOnly, Enforce
+ AutoTempBanEnabled = false,
+ BanDurations = {Ban24h=86400,Ban7d=604800},
+ MaxAutoQueue = 50,
  SampleInterval = 0.25,
  MaxSampleGap = 0.8,
  SpawnGrace = 5,
@@ -19,6 +23,8 @@ return {
   Speed=true, Teleport=true, Fly=true, Acceleration=true,
   Velocity=true, InfiniteJump=true, HumanoidProperty=true, Noclip=false,
   RemoteSpam=true, RemoteInvalid=true, RemoteUnauthorized=true,
+  ConfirmedCombat=true, ConfirmedEconomy=true, ConfirmedInventory=true,
+  ConfirmedDuplication=true, ConfirmedInteraction=true, ConfirmedState=true,
  },
  Whitelist = {},
  Roles = {}, -- [userId] = "Owner", "Administrator", "Moderator", "Viewer"

@@ -9,7 +9,10 @@ local D=require(script.Parent.Parent.Services.DataStore)
 local M={sessions={},incidents={},pending={},total=0,dropped=0}
 local modules={}
 for _,module in ipairs(script.Parent.Parent.Detections:GetChildren()) do
- if module:IsA("ModuleScript") then table.insert(modules,require(module)) end
+ if module:IsA("ModuleScript") then
+  local detector=require(module)
+  if detector.kind~="event" then table.insert(modules,detector) end
+ end
 end
 local function queue(item)
  if #M.pending>=C.MaxPendingWrites then M.dropped+=1; return end
@@ -65,6 +68,7 @@ function M.flag(player,name,severity,confidence)
  U.push(M.incidents,incident,60)
  queue({userId=player.UserId,value=incident})
  W.enqueue("Detection",{Username=player.Name,DisplayName=player.DisplayName,UserId=player.UserId,Profile="https://www.roblox.com/users/"..player.UserId.."/profile",Detection=name,Confidence=confidence,Risk=math.floor(s.risk),Severity=severity,Ping=ping,IncidentId=incident.id,EvidenceId=incident.evidenceId},severity)
+ return incident
 end
 function M.sample(player,dt)
  local s=M.sessions[player]

@@ -8,5 +8,6 @@
 7. Test Discord/relay success, disabled HTTP, 429, 5xx, retry exhaustion and secret redaction.
 8. Verify every dashboard tab, input, confirmation, replay, spectate and camera restore at different screen sizes. Verify stored evidence after reconnect.
 9. Test runtime toggle persistence and propagation across two servers, including failed DataStore or MessagingService operations.
-10. Load-test with expected player count; monitor Script Performance, memory and DataStore budgets.
+10. Test confirmed-event policy in Monitor, StrikeOnly and Enforce with isolated test accounts; test duplicates, unavailable storage, cooldown, evidence, temporary-ban opt-in and manual permanent review. Never activate enforcement on movement heuristics.
+11. Load-test with expected player count; monitor Script Performance, memory and DataStore budgets.
 

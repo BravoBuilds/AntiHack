@@ -247,7 +247,8 @@ render=function()
  elseif page=="Settings" then
   label(body,"Persistent configuration: "..data.configStatus.." | revision "..data.configRevision)
   button(body,"Global anti-cheat: "..(data.enabled and "ON" or "OFF"),function() action("setting","Global",not data.enabled) end)
-  label(body,"Automatic punishment is disabled. Review evidence manually.")
+  label(body,"Punishment mode: "..data.punishmentMode.." | Automatic temporary bans: "..tostring(data.autoTempBan))
+  label(body,"Automatic permanent bans are disabled. Review evidence manually.")
  elseif page=="Audit Logs" then
   rows(data.audit,function(v) return v.action.." | actor "..v.actor.." | "..(v.reason or "") end)
  end

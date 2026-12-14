@@ -10,6 +10,7 @@ local B=require(script.Parent.Bans)
 local W=require(script.Parent.Webhooks)
 local Ev=require(script.Parent.Evidence)
 local ConfigService=require(script.Parent.Configuration)
+local Policy=require(script.Parent.Policy)
 local P=require(script.Parent.Parent.Security.Permissions)
 local L=require(script.Parent.Parent.Security.RateLimiter)
 local M={audit={},kicks=0,bans=0}
@@ -24,7 +25,7 @@ local function snapshot(p)
  end
  local clips={}
  for _,clip in ipairs(Ev.clips) do table.insert(clips,{id=clip.id,userId=clip.userId,kind=clip.kind,time=clip.time}) end
- return {role=P.role(p),players=players,incidents=table.clone(E.incidents),clips=clips,total=E.total,kicks=M.kicks,bans=M.bans,enabled=C.Enabled,detections=table.clone(C.EnabledDetections),audit=table.clone(M.audit),webhook=W.status(),pending=#E.pending,dropped=E.dropped,configStatus=ConfigService.status,configRevision=ConfigService.revision}
+ return {role=P.role(p),players=players,incidents=table.clone(E.incidents),clips=clips,total=E.total,kicks=M.kicks+Policy.kicks,bans=M.bans+Policy.bans,punishmentMode=C.PunishmentMode,autoTempBan=C.AutoTempBanEnabled,policyDropped=Policy.dropped,enabled=C.Enabled,detections=table.clone(C.EnabledDetections),audit=table.clone(M.audit),webhook=W.status(),pending=#E.pending,dropped=E.dropped,configStatus=ConfigService.status,configRevision=ConfigService.revision}
 end
 local function audit(record)
  U.push(M.audit,record,60)
@@ -122,7 +123,7 @@ local function dispatch(p,action,id,value,reason)
     target:Kick("Violation of experience rules."); M.kicks+=1;ok=true;message="Kicked"
    elseif action=="unban" then ok,message=B.remove(id)
    else
-    ok,message=B.apply(id,({ban24=86400,ban7=604800,permanent=-1})[action],reason)
+    ok,message=B.apply(id,({ban24=C.BanDurations.Ban24h,ban7=C.BanDurations.Ban7d,permanent=-1})[action],reason)
     if ok then M.bans+=1 end
    end
    local outcome=table.clone(record);outcome.id=Http:GenerateGUID(false);outcome.phase=ok and "success" or "failed"

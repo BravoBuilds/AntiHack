@@ -1,0 +1,48 @@
+name: Validate AntiHack
+on:
+  push:
+    branches: [work/antihack-rebuild, main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  luau:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download pinned official Luau compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://github.com/luau-lang/luau/releases/download/0.750/luau-ubuntu.zip -o /tmp/luau.zip
+          echo '4590dfc8af7dfcec163ab8a0947a5f90dbdca7bb5e12e2cb169dbe8f6e878cab  /tmp/luau.zip' | sha256sum --check
+          mkdir -p /tmp/luau
+          unzip -q /tmp/luau.zip -d /tmp/luau
+          chmod +x /tmp/luau/luau*
+      - name: Compile every Luau source file
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do
+            echo "Compiling $file"
+            /tmp/luau/luau-compile "$file" >/dev/null
+          done < <(find src tests -type f \( -name '*.lua' -o -name '*.luau' \) -print0)
+      - name: Run pure Luau assertions
+        run: /tmp/luau/luau tests/cli.luau
+      - name: Validate Rojo mappings
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          def check(node):
+              if isinstance(node, dict):
+                  if "$path" in node:
+                      assert pathlib.Path(node["$path"]).exists(), node["$path"]
+                  for value in node.values():
+                      check(value)
+          check(json.loads(pathlib.Path("default.project.json").read_text()))
+          print("Rojo paths exist")
+          PY

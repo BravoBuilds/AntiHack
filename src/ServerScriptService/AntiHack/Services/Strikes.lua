@@ -4,7 +4,10 @@ local U=require(script.Parent.Parent.Core.Util)
 local M={}
 function M.add(id,record)
  return D.update(id,function(data)
-  for _,s in ipairs(data.strikes) do if s.id==record.id then return end end
+  for _,s in ipairs(data.strikes) do
+   if s.id==record.id then return end
+   assert(s.removed or s.reason~=record.reason or math.abs(s.time-record.time)>=C.StrikeCooldown,"Strike cooldown")
+  end
   -- Preserve live strikes. Reject rather than silently dropping an active strike.
   for i=#data.strikes,1,-1 do
    local s=data.strikes[i]

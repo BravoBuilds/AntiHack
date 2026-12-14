@@ -13,7 +13,6 @@ function M.bind(remote,options)
  local buckets,inFlight={},{}
  local removing=Players.PlayerRemoving:Connect(function(p) buckets[p]=nil;inFlight[p]=nil end)
  local function process(p,...)
-  if not L.allow(buckets,p,os.clock(),rate,burst) then E.flag(p,"RemoteSpam",3,0.8);return nil end
   if options.authorize then
    local ok,allowed=pcall(options.authorize,p)
    if not ok or allowed~=true then E.flag(p,"RemoteUnauthorized",3,0.8);return nil end
@@ -26,6 +25,7 @@ function M.bind(remote,options)
   return nil
  end
  local function dispatch(p,...)
+  if not L.allow(buckets,p,os.clock(),rate,burst) then E.flag(p,"RemoteSpam",3,0.8);return nil end
   if inFlight[p] then return nil end
   inFlight[p]=true
   local ok,result=pcall(process,p,...)

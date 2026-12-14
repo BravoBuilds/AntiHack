@@ -4,7 +4,7 @@
 - Movement signals use replicated physics and are heuristics. They do not automatically trigger strikes or bans. Server grace, seats, spawn, network ping and sample gaps reduce false positives but cannot eliminate them.
 - Persistent player data uses UpdateAsync, bounded histories and retries. Native ban and audit writes are separate operations; cross-server administrative action ordering is not atomic. A failed intent write blocks manual punishment; a failed outcome write is disclosed.
 - Replay is a position marker reconstruction, not video, map or full combat replay. Local incident/clip queues are bounded; dropped writes and shutdown losses remain possible. Data is sampled from server-observed replicated character state.
-- DataStore history is count-bounded; expired strikes remain until capacity pruning. Time-based deletion and global audit retention are not implemented.
+- DataStore history is count-bounded and lazily pruned by configured age on profile read/update. Offline profiles are not proactively deleted. Filtered moderator notes and evidence review outcomes are persisted as bounded audit entries; review requires stored evidence. Global audit retention is not implemented.
 - Roles are cached per join. Rejoin after role changes. Failed group verification leaves online roles unresolved; owner-only offline moderation checks group membership before proceeding. Persistent config revisions are applied monotonically; sync is eventual, not instantaneous. Webhooks contain player identifiers; configure a restricted destination and disclose retention in the experience's privacy notice.
 - No runtime tests were executed in this environment. Complete the Studio checklist before enabling moderation in a live experience.
 

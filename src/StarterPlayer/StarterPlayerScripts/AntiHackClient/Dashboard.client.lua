@@ -77,7 +77,7 @@ local function action(name,id,value,reason)
  local v,err=request(name,id,value,reason)
  say(v or err)
  if v then
-  if selected and (name=="strike" or name=="removeStrike" or name=="reset" or name=="kick" or name=="ban24" or name=="ban7" or name=="permanent" or name=="unban") then
+  if selected and (name=="strike" or name=="removeStrike" or name=="reset" or name=="kick" or name=="ban24" or name=="ban7" or name=="permanent" or name=="unban" or name=="note" or name=="review") then
    local updated=request("history",selected)
    if updated then history=updated end
   end
@@ -120,7 +120,15 @@ end
 local function clipButton(clip)
  button(body,clip.kind.." | "..clip.userId.." | "..clip.id,function()
   local v,err=request("evidence",clip.id,clip.userId)
-  if v then clear();label(body,"Position reconstruction (not video)",32);button(body,"Back",render);play(v) else say(err) end
+  if v then
+   clear();label(body,"Position reconstruction (not video)",32);button(body,"Back",render);play(v)
+   for _,review in ipairs({"Confirmed","FalsePositive","NeedsReview"}) do
+    button(body,"Review: "..review,function()
+     local saved,err=request("review",clip.userId,clip.id,review)
+     say(saved or err)
+    end)
+   end
+  else say(err) end
  end)
 end
 local function rows(entries,formatter)
@@ -133,6 +141,9 @@ render=function()
  if page=="Overview" then
   label(body,"Players: "..#data.players.."   |   Detections: "..data.total)
   label(body,"Session kicks: "..data.kicks.."   |   Session bans: "..data.bans)
+  local total,known=0,0
+  for _,v in ipairs(data.players) do if v.strikes~=nil then total+=v.strikes;known+=1 end end
+  label(body,"Active strike weight: "..total.." (loaded profiles "..known.."/"..#data.players..")")
   label(body,"Engine: "..(data.enabled and "Monitoring" or "Disabled").."   |   Pending writes: "..data.pending.."   |   Dropped: "..data.dropped)
   for _,v in ipairs(data.players) do
    if v.risk>0 then
@@ -150,7 +161,7 @@ render=function()
    local q=string.lower(search.Text)
    for _,v in ipairs(data.players) do
     if q=="" or string.find(string.lower(v.name),q,1,true) or string.find(tostring(v.id),q,1,true) then
-     button(list,v.name.." | "..v.id.." | "..v.age.."d | "..v.ping.."ms | Risk "..v.risk,function() loadHistory(v.id) end)
+     button(list,v.name.." | "..v.id.." | "..v.age.."d | "..v.ping.."ms | Strikes "..tostring(v.strikes or "?").." | Risk "..v.risk,function() loadHistory(v.id) end)
     end
    end
   end
@@ -167,6 +178,9 @@ render=function()
     local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
     if hum then workspace.CurrentCamera.CameraSubject=hum end
    end)
+   local note=input("Moderator note (max 160 bytes)")
+   button(body,"Save note",function() action("note",selected,note.Text) end)
+   rows(history.audit,function(v) return v.action.." | "..(v.note or v.reason or "") end)
    rows(history.history,function(v) return v.kind.." | "..os.date("!%Y-%m-%d %H:%M",v.time) end)
   end
  elseif page=="Detections" then
@@ -194,16 +208,23 @@ render=function()
    action(name,id,nil,reason)
   end
   if page=="Strike Management" then
-   button(body,"Add strike",function() mod("strike") end)
+   local weight=1
+   local weightButton
+   weightButton=button(body,"Weight: 1",function() weight=weight%3+1;weightButton.Text="Weight: "..weight end)
+   button(body,"Add strike",function() action("strike",tonumber(idBox.Text),weight,reason) end)
    button(body,"Reset strikes",function() mod("reset") end)
    if history then
     label(body,"Active strikes: "..history.total.." | Recommended: "..history.recommendation)
     for _,s in ipairs(history.strikes) do
-     label(body,s.reason.." | "..s.id.." | "..(s.removed and "Removed" or os.date("!%Y-%m-%d",s.expires)))
+     label(body,s.reason.." | Weight "..s.weight.." | "..s.id.." | "..(s.removed and "Removed" or os.date("!%Y-%m-%d",s.expires)))
      if not s.removed then button(body,"Remove strike "..string.sub(s.id,1,8),function() action("removeStrike",selected,s.id,reason) end) end
     end
    end
   else
+   button(body,"Load native ban history",function()
+    local list,err=request("banHistory",tonumber(idBox.Text))
+    if list then clear();label(body,"Native ban history (first page)");button(body,"Back",render);for _,entry in ipairs(list) do label(body,entry,34) end else say(err) end
+   end)
    for _,entry in ipairs({{"Kick","kick"},{"Ban 24 hours","ban24"},{"Ban 7 days","ban7"},{"Permanent ban","permanent"},{"Unban","unban"}}) do
     local armedId,armedReason,armedUntil
     local b

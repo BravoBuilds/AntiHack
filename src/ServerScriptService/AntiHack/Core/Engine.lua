@@ -60,11 +60,11 @@ function M.flag(player,name,severity,confidence)
  local ping=player:GetNetworkPing()
  s.risk=Risk.add(s.risk,severity,confidence,independent,ping)
  local incident={id=Http:GenerateGUID(false),userId=player.UserId,name=player.Name,kind=name,severity=severity,confidence=confidence,risk=s.risk,time=os.time(),ping=ping,jobId=game.JobId,placeId=game.PlaceId}
+ incident.evidenceId=E.begin(s,incident)
  M.total+=1
  U.push(M.incidents,incident,60)
  queue({userId=player.UserId,value=incident})
- E.begin(s,incident)
- W.enqueue("Detection",{Username=player.Name,DisplayName=player.DisplayName,UserId=player.UserId,Profile="https://www.roblox.com/users/"..player.UserId.."/profile",Detection=name,Confidence=confidence,Risk=math.floor(s.risk),Severity=severity,Ping=ping,IncidentId=incident.id},severity)
+ W.enqueue("Detection",{Username=player.Name,DisplayName=player.DisplayName,UserId=player.UserId,Profile="https://www.roblox.com/users/"..player.UserId.."/profile",Detection=name,Confidence=confidence,Risk=math.floor(s.risk),Severity=severity,Ping=ping,IncidentId=incident.id,EvidenceId=incident.evidenceId},severity)
 end
 function M.sample(player,dt)
  local s=M.sessions[player]

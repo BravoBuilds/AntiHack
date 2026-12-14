@@ -1,5 +1,6 @@
 local Players=game:GetService("Players")
 local Http=game:GetService("HttpService")
+local TextService=game:GetService("TextService")
 local C=require(script.Parent.Parent.Config.Settings)
 local U=require(script.Parent.Parent.Core.Util)
 local E=require(script.Parent.Parent.Core.Engine)
@@ -19,7 +20,7 @@ local function snapshot(p)
  local players={}
  for _,v in ipairs(Players:GetPlayers()) do
   local s=E.sessions[v]
-  table.insert(players,{id=v.UserId,name=v.Name,age=v.AccountAge,ping=math.floor(v:GetNetworkPing()*1000),risk=math.floor(s and s.risk or 0),role=P.role(v)})
+  table.insert(players,{id=v.UserId,name=v.Name,age=v.AccountAge,ping=math.floor(v:GetNetworkPing()*1000),risk=math.floor(s and s.risk or 0),strikes=D.cachedStrikes(v.UserId),role=P.role(v)})
  end
  local clips={}
  for _,clip in ipairs(Ev.clips) do table.insert(clips,{id=clip.id,userId=clip.userId,kind=clip.kind,time=clip.time}) end
@@ -51,6 +52,27 @@ local function dispatch(p,action,id,value,reason)
   return result(false,"Evidence unavailable")
  end
  if not U.userId(id) then return result(false,"Invalid UserId") end
+ if action=="banHistory" then
+  if not Players.BanningEnabled then return result(false,"Banning disabled") end
+  local ok,records=pcall(function()
+   local pages=Players:GetBanHistoryAsync(id)
+   local list={}
+   for _,entry in ipairs(pages:GetCurrentPage()) do
+    if #list>=20 then break end
+    -- Allow only scalar fields in the API result; no raw reasons or identifiers beyond the selected user.
+    local fields={}
+    for _,key in ipairs({"Ban","Duration","StartTime","EndTime","PlaceId","UniverseId"}) do
+     local value=entry[key]
+     if type(value)=="number" and U.finite(value) or type(value)=="boolean" or type(value)=="string" then
+      table.insert(fields,key..": "..string.sub(tostring(value),1,100))
+     end
+    end
+    table.insert(list,#fields>0 and table.concat(fields," | ") or "Roblox history entry (details unavailable)")
+   end
+   return list
+  end)
+  return result(ok,ok and records or "Native ban history unavailable")
+ end
  if action=="history" then
   local ok,data=D.read(id)
   if not ok then return result(false,"Data unavailable") end
@@ -58,13 +80,31 @@ local function dispatch(p,action,id,value,reason)
  end
  if action=="spectate" then return result(Players:GetPlayerByUserId(id)~=nil,id) end
  if not P.target(p,id) or targetBusy[id] then return result(false,"Protected or busy target") end
- if not reasons[reason] then return result(false,"Select a valid reason") end
+ if action~="note" and action~="review" and not reasons[reason] then return result(false,"Select a valid reason") end
  targetBusy[id]=true
  local worked,reply=pcall(function()
   local record={id=Http:GenerateGUID(false),time=os.time(),actor=p.UserId,target=id,action=action,reason=reason}
   local ok,message
-  if action=="strike" then
-   record.weight=1
+  if action=="note" then
+   if type(value)~="string" or #value==0 or #value>160 then return result(false,"Invalid note length") end
+   local filtered,clean=pcall(function()
+    return TextService:FilterStringAsync(value,p.UserId):GetNonChatStringForBroadcastAsync()
+   end)
+   if not filtered or type(clean)~="string" or #clean>320 then return result(false,"Text filter unavailable") end
+   record.note=clean;record.reason="ModeratorNote"
+   ok,message=D.update(id,function(data) D.audit(data,record) end)
+  elseif action=="review" then
+   if type(value)~="string" or #value~=36 or not ({Confirmed=true,FalsePositive=true,NeedsReview=true})[reason] then return result(false,"Invalid review") end
+   record.evidenceId=value
+   ok,message=D.update(id,function(data)
+    local found=false
+    for _,clip in ipairs(data.clips) do if clip.id==value then found=true;break end end
+    assert(found,"Evidence not persisted or expired")
+    D.audit(data,record)
+   end)
+  elseif action=="strike" then
+   if not U.finite(value) or value%1~=0 or value<1 or value>C.MaxStrikeWeight then return result(false,"Invalid weight") end
+   record.weight=value
    ok,message=S.add(id,record)
   elseif action=="removeStrike" or action=="reset" then
    if action=="removeStrike" and (type(value)~="string" or #value~=36) then return result(false,"Invalid strike ID") end
@@ -91,6 +131,7 @@ local function dispatch(p,action,id,value,reason)
   else return result(false,"Unknown action") end
   if not ok then return result(false,"Operation failed; check server storage or API") end
   audit(record)
+  if action=="strike" or action=="removeStrike" or action=="reset" then D.notifyStrikes(id) end
   local kind=({strike="Strike",kick="Kick",ban24="TemporaryBan",ban7="TemporaryBan",permanent="PermanentBan",unban="Unban"})[action]
   if kind then W.enqueue(kind,{Actor=p.UserId,Target=id,Reason=reason},4) end
   return result(true,"Action completed")
@@ -102,7 +143,7 @@ end
 function M.bind(remote)
  remote.OnServerInvoke=function(p,action,id,value,reason)
   if not L.allow(buckets,p,os.clock(),2,5) or busy[p] then return result(false,"Rate limited") end
-  if (id~=nil and type(id)~="number" and (type(id)~="string" or #id>80)) or (value~=nil and type(value)~="boolean" and type(value)~="number" and (type(value)~="string" or #value>80)) or (reason~=nil and (type(reason)~="string" or #reason>40)) then return result(false,"Invalid arguments") end
+  if (id~=nil and type(id)~="number" and (type(id)~="string" or #id>80)) or (value~=nil and type(value)~="boolean" and type(value)~="number" and (type(value)~="string" or #value>160)) or (reason~=nil and (type(reason)~="string" or #reason>40)) then return result(false,"Invalid arguments") end
   busy[p]=true
   local ok,data=pcall(dispatch,p,action,id,value,reason)
   busy[p]=nil

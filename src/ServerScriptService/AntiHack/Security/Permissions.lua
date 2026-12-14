@@ -20,7 +20,7 @@ end
 function P.role(player) return roles[player] or "None" end
 function P.level(player) return levels[P.role(player)] or 0 end
 function P.can(player,action)
- local needed=({snapshot=1,history=1,evidence=1,spectate=2,kick=2,strike=2,removeStrike=3,reset=3,ban24=3,ban7=3,permanent=4,unban=4,setting=3,webhookTest=3})[action]
+ local needed=({snapshot=1,history=1,evidence=1,spectate=2,banHistory=2,note=2,review=2,kick=2,strike=2,removeStrike=3,reset=3,ban24=3,ban7=3,permanent=4,unban=4,setting=3,webhookTest=3})[action]
  return needed~=nil and P.level(player)>=needed
 end
 function P.target(actor,targetId)

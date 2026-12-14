@@ -6,6 +6,7 @@ function M.sample(session,root,humanoid)
  local velocity=root.AssemblyLinearVelocity
  if not U.vector(position) or not U.vector(velocity) then return end
  local rx,ry,rz=root.CFrame:ToOrientation()
+ if not U.finite(rx) or not U.finite(ry) or not U.finite(rz) then return end
  local sample={t=os.clock(),p={position.X,position.Y,position.Z},v={velocity.X,velocity.Y,velocity.Z},r={rx,ry,rz},state=humanoid:GetState().Name}
  U.push(session.buffer,sample,math.ceil(C.EvidenceBefore/C.SampleInterval)+1)
  if session.capture then
@@ -13,8 +14,11 @@ function M.sample(session,root,humanoid)
  end
 end
 function M.begin(session,incident)
- if session.capture then return end
- session.capture={id=incident.id,userId=incident.userId,time=incident.time,kind=incident.kind,samples=table.clone(session.buffer),deadline=os.clock()+C.EvidenceAfter,jobId=game.JobId,placeId=game.PlaceId}
+ if not session.capture then
+  session.capture={id=incident.id,userId=incident.userId,time=incident.time,kind=incident.kind,samples=table.clone(session.buffer),markers={},deadline=os.clock()+C.EvidenceAfter,jobId=game.JobId,placeId=game.PlaceId}
+ end
+ U.push(session.capture.markers,{id=incident.id,kind=incident.kind,t=os.clock()},24)
+ return session.capture.id
 end
 function M.finish(session)
  local clip=session.capture

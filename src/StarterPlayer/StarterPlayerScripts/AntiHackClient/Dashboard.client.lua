@@ -45,7 +45,8 @@ local main=create("Frame",gui,{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fro
 round(main,18);stroke(main)
 local header=create("Frame",main,{Size=UDim2.new(1,0,0,55),BackgroundColor3=colors.header})
 local title=label(header,"   AntiHack  |  "..data.role,55);title.TextSize=21;title.Font=Enum.Font.GothamBold
-local close=button(header,"Close",function() end,.1)
+local toggle
+local close=button(header,"Close",function() if toggle then toggle() end end,.1)
 close.Position=UDim2.new(.89,0,0,12)
 local tabs=create("ScrollingFrame",main,{Position=UDim2.new(0,12,0,62),Size=UDim2.new(1,-24,0,38),BackgroundTransparency=1,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.X,ScrollingDirection=Enum.ScrollingDirection.X,ScrollBarThickness=3})
 create("UIListLayout",tabs,{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,5)})
@@ -75,7 +76,13 @@ end
 local function action(name,id,value,reason)
  local v,err=request(name,id,value,reason)
  say(v or err)
- if v then refresh() end
+ if v then
+  if selected and (name=="strike" or name=="removeStrike" or name=="reset" or name=="kick" or name=="ban24" or name=="ban7" or name=="permanent" or name=="unban") then
+   local updated=request("history",selected)
+   if updated then history=updated end
+  end
+  refresh()
+ end
 end
 local function loadHistory(id)
  local v,err=request("history",id)
@@ -198,11 +205,15 @@ render=function()
    end
   else
    for _,entry in ipairs({{"Kick","kick"},{"Ban 24 hours","ban24"},{"Ban 7 days","ban7"},{"Permanent ban","permanent"},{"Unban","unban"}}) do
-    local armed=false
+    local armedId,armedReason,armedUntil
     local b
     b=button(body,entry[1],function()
-     if not armed then armed=true;b.Text="Confirm "..entry[1];task.delay(5,function() if b.Parent then armed=false;b.Text=entry[1] end end);return end
-     armed=false;b.Text=entry[1];mod(entry[2])
+     local id=tonumber(idBox.Text)
+     if not id then say("Enter a UserId");return end
+     if armedId~=id or armedReason~=reason or os.clock()>(armedUntil or 0) then
+      armedId=id;armedReason=reason;armedUntil=os.clock()+5;b.Text="Confirm "..entry[1].." ("..id..")";return
+     end
+     armedId=nil;b.Text=entry[1];action(entry[2],id,nil,reason)
     end)
    end
    if history then rows(history.audit,function(v) return v.action.." | "..(v.phase or "").." | "..v.reason end) end
@@ -213,7 +224,7 @@ render=function()
   button(body,"Queue test webhook",function() action("webhookTest") end)
   rows(data.webhook.logs,function(v) return v.kind.." | HTTP "..v.status.." | "..(v.success and "Delivered" or "Failed") end)
  elseif page=="Settings" then
-  label(body,"Runtime settings apply to this server only")
+  label(body,"Persistent configuration: "..data.configStatus.." | revision "..data.configRevision)
   button(body,"Global anti-cheat: "..(data.enabled and "ON" or "OFF"),function() action("setting","Global",not data.enabled) end)
   label(body,"Automatic punishment is disabled. Review evidence manually.")
  elseif page=="Audit Logs" then
@@ -225,7 +236,7 @@ for _,name in ipairs({"Overview","Players","Detections","Evidence & Replay","Str
  b.Size=UDim2.fromOffset(math.max(82,#name*8+16),32)
 end
 local visible=true
-local function toggle()
+toggle=function()
  visible=not visible
  if visible then
   main.Visible=true;main.Size=UDim2.fromScale(.83,.78)
@@ -234,9 +245,16 @@ local function toggle()
   stopReplay();main.Visible=false
  end
 end
-close.Activated:Connect(toggle)
 local reopen=button(gui,"AntiHack",function() if not visible then toggle() end end,0)
 reopen.Size=UDim2.fromOffset(100,32);reopen.Position=UDim2.new(0,12,1,-44)
 UIS.InputBegan:Connect(function(key,processed) if not processed and key.KeyCode==Enum.KeyCode.RightShift then toggle() end end)
 render()
 
+
+-- Refresh the overview without interrupting searches, moderation forms or replay.
+task.spawn(function()
+ while gui.Parent do
+  task.wait(5)
+  if visible and page=="Overview" and not busy then refresh() end
+ end
+end)

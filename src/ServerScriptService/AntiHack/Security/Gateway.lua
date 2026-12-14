@@ -10,9 +10,9 @@ function M.bind(remote,options)
  local rate=options.rate or 5
  local burst=options.burst or 10
  assert(rate>0 and rate<=100 and burst>=1 and burst<=200,"Invalid rate")
- local buckets={}
- local removing=Players.PlayerRemoving:Connect(function(p) buckets[p]=nil end)
- local function dispatch(p,...)
+ local buckets,inFlight={},{}
+ local removing=Players.PlayerRemoving:Connect(function(p) buckets[p]=nil;inFlight[p]=nil end)
+ local function process(p,...)
   if not L.allow(buckets,p,os.clock(),rate,burst) then E.flag(p,"RemoteSpam",3,0.8);return nil end
   if options.authorize then
    local ok,allowed=pcall(options.authorize,p)
@@ -23,6 +23,15 @@ function M.bind(remote,options)
   local handled,result=pcall(options.handle,p,...)
   if handled then return result end
   warn("[AntiHack] Gameplay handler error")
+  return nil
+ end
+ local function dispatch(p,...)
+  if inFlight[p] then return nil end
+  inFlight[p]=true
+  local ok,result=pcall(process,p,...)
+  inFlight[p]=nil
+  if ok then return result end
+  warn("[AntiHack] Remote processing error")
   return nil
  end
  local connection
@@ -38,6 +47,7 @@ function M.bind(remote,options)
   if connection then connection:Disconnect() else remote.OnServerInvoke=nil end
   registered[remote]=nil
   table.clear(buckets)
+  table.clear(inFlight)
  end
  destroying=remote.Destroying:Connect(cleanup)
  return cleanup

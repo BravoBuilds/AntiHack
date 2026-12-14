@@ -2,11 +2,13 @@ local C=require(script.Parent.Parent.Config.Settings)
 local P={}
 local levels={Viewer=1,Moderator=2,Administrator=3,Owner=4}
 local roles={}
+local GroupService=game:GetService("GroupService")
 function P.load(player)
  local role=C.Roles[player.UserId]
  if game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId then role="Owner" end
  if not levels[role] and C.GroupId>0 then
   local ok,rank=pcall(function() return player:GetRankInGroup(C.GroupId) end)
+  if not ok then return end -- Unknown membership is not a verified non-staff role.
   if ok then
    for _,name in ipairs({"Owner","Administrator","Moderator","Viewer"}) do
     if rank>=C.GroupRanks[name] then role=name; break end
@@ -27,7 +29,21 @@ function P.target(actor,targetId)
  if game.CreatorType==Enum.CreatorType.User and targetId==game.CreatorId then return false end
  local target=game:GetService("Players"):GetPlayerByUserId(targetId)
  if target and roles[target]==nil then return false end
- if not target and P.level(actor)<4 then return false end
+ if not target then
+  if P.level(actor)<4 then return false end
+  if C.GroupId>0 then
+   local ok,groups=pcall(function() return GroupService:GetGroupsAsync(targetId) end)
+   if not ok then return false end
+   for _,group in ipairs(groups) do
+    if group.Id==C.GroupId then
+     for _,name in ipairs({"Owner","Administrator","Moderator","Viewer"}) do
+      if group.Rank>=C.GroupRanks[name] then configured=math.max(configured,levels[name]);break end
+     end
+     break
+    end
+   end
+  end
+ end
  return P.level(actor)>math.max(configured,target and P.level(target) or 0)
 end
 function P.remove(player) roles[player]=nil end

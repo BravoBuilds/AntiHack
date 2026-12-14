@@ -8,6 +8,7 @@ local S=require(script.Parent.Strikes)
 local B=require(script.Parent.Bans)
 local W=require(script.Parent.Webhooks)
 local Ev=require(script.Parent.Evidence)
+local ConfigService=require(script.Parent.Configuration)
 local P=require(script.Parent.Parent.Security.Permissions)
 local L=require(script.Parent.Parent.Security.RateLimiter)
 local M={audit={},kicks=0,bans=0}
@@ -22,7 +23,7 @@ local function snapshot(p)
  end
  local clips={}
  for _,clip in ipairs(Ev.clips) do table.insert(clips,{id=clip.id,userId=clip.userId,kind=clip.kind,time=clip.time}) end
- return {role=P.role(p),players=players,incidents=table.clone(E.incidents),clips=clips,total=E.total,kicks=M.kicks,bans=M.bans,enabled=C.Enabled,detections=table.clone(C.EnabledDetections),audit=table.clone(M.audit),webhook=W.status(),pending=#E.pending,dropped=E.dropped}
+ return {role=P.role(p),players=players,incidents=table.clone(E.incidents),clips=clips,total=E.total,kicks=M.kicks,bans=M.bans,enabled=C.Enabled,detections=table.clone(C.EnabledDetections),audit=table.clone(M.audit),webhook=W.status(),pending=#E.pending,dropped=E.dropped,configStatus=ConfigService.status,configRevision=ConfigService.revision}
 end
 local function audit(record)
  U.push(M.audit,record,60)
@@ -34,9 +35,11 @@ local function dispatch(p,action,id,value,reason)
  if action=="webhookTest" then return result(W.enqueue("Test",{Actor=p.UserId},1),"Test queued if configured") end
  if action=="setting" then
   if type(id)~="string" or type(value)~="boolean" then return result(false,"Invalid setting") end
-  if id=="Global" then C.Enabled=value elseif C.EnabledDetections[id]~=nil then C.EnabledDetections[id]=value else return result(false,"Unknown setting") end
-  audit({id=Http:GenerateGUID(false),time=os.time(),actor=p.UserId,action="setting:"..id,reason=tostring(value)})
-  return result(true,"Updated for this server")
+  if id~="Global" and C.EnabledDetections[id]==nil then return result(false,"Unknown setting") end
+  local record={id=Http:GenerateGUID(false),time=os.time(),actor=p.UserId,action="setting:"..id,reason=tostring(value)}
+  local ok,message=ConfigService.set(id,value,record)
+  if ok then audit(record) end
+  return result(ok,message)
  end
  if action=="evidence" then
   if type(id)~="string" or #id~=36 then return result(false,"Invalid evidence ID") end

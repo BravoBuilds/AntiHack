@@ -7,5 +7,6 @@
 6. Verify strike persistence, expiry, reset, duplicates and simultaneous cross-server updates. Test queue limits and shutdown.
 7. Test Discord/relay success, disabled HTTP, 429, 5xx, retry exhaustion and secret redaction.
 8. Verify every dashboard tab, input, confirmation, replay, spectate and camera restore at different screen sizes. Verify stored evidence after reconnect.
-9. Load-test with expected player count; monitor Script Performance, memory and DataStore budgets.
+9. Test runtime toggle persistence and propagation across two servers, including failed DataStore or MessagingService operations.
+10. Load-test with expected player count; monitor Script Performance, memory and DataStore budgets.
 

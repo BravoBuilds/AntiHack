@@ -1,18 +1,11 @@
-# AntiHack
+# AntiHack — rebuild candidate
 
-Standalone server-authoritative Roblox/Luau anti-cheat package for BravoBuilds. This repository is independent of BravoHack.
+Server-authoritative Roblox anti-cheat foundation. This branch is an implementation candidate, not a fully validated production release.
 
-## Install
+- Eight independent movement heuristics; monitoring only. No automatic punishment or claims of reliable detection from client-owned physics.
+- Server-only configuration, RBAC, bounded telemetry and replay, persisted player incident/strike history, native universe bans, guarded gameplay remote integration and queued webhooks.
+- Nine dashboard tabs, manual moderation and per-server runtime toggles.
+- No exploit dependencies; no copied cheat logic.
 
-1. Install Rojo.
-2. Run `rojo serve default.project.json` from the repository root.
-3. Connect Roblox Studio to Rojo and sync.
-4. Keep the server scripts in `ServerScriptService` and the client heartbeat in `StarterPlayerScripts`.
+See INSTALLATION.md, CONFIGURATION.md, SECURITY.md and docs/STUDIO-TESTS.md. Game-specific inventory, currency, combat and automation validation must be integrated with the game's authoritative state.
 
-## Security model
-
-The client is untrusted. Client heartbeats are only a weak liveness signal; they never decide bans, damage, risk, exemptions, or moderation permissions. Validate gameplay remotes on the server and calculate combat damage on the server.
-
-## Important
-
-Automatic permanent bans are disabled by default. Tune thresholds for your game before enabling punishment. No client/server anti-cheat can guarantee detection of every executor; prefer server-authoritative game design.

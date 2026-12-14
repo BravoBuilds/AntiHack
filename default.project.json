@@ -2,8 +2,42 @@
   "name": "AntiHack",
   "tree": {
     "$className": "DataModel",
-    "ReplicatedStorage": {"$className":"ReplicatedStorage","AntiHack":{"$path":"src/ReplicatedStorage/AntiHack"}},
-    "ServerScriptService": {"$className":"ServerScriptService","AntiHack":{"$path":"src/ServerScriptService/AntiHack"}},
-    "StarterPlayer": {"$className":"StarterPlayer","StarterPlayerScripts":{"$className":"StarterPlayerScripts","AntiHack":{"$path":"src/StarterPlayer/StarterPlayerScripts/AntiHack"}}}
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "AntiHack": {
+        "$path": "src/ServerScriptService/AntiHack"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "AntiHackPrivate": {
+        "$path": "src/ServerStorage/AntiHackPrivate"
+      }
+    },
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "AntiHack": {
+        "$path": "src/ReplicatedStorage/AntiHack"
+      }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "AntiHackClient": {
+          "$path": "src/StarterPlayer/StarterPlayerScripts/AntiHackClient"
+        }
+      }
+    },
+    "StarterGui": {
+      "$className": "StarterGui",
+      "AntiHackDashboard": {
+        "$className": "ScreenGui",
+        "$properties": {
+          "Enabled": false,
+          "ResetOnSpawn": false
+        }
+      }
+    }
   }
 }
